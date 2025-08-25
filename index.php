@@ -211,15 +211,105 @@ $(document).ready(function(){
         $("#totalPrice").val(total.toFixed(2));
     }
 
+    // Vložíme element pro chybové hlášky
+    function showError(input, message) {
+        $(input).addClass("input-error");
+        if ($(input).next(".error-msg").length === 0) {
+            $(input).after('<div class="error-msg">' + message + '</div>');
+        } else {
+            $(input).next(".error-msg").text(message);
+        }
+    }
+    function clearError(input) {
+        $(input).removeClass("input-error");
+        $(input).next(".error-msg").remove();
+    }
+
+    // Validace jednotlivých polí
+    function validateField(input) {
+        let name = $(input).attr("name");
+        let val = $(input).val().trim();
+        clearError(input);
+
+        if (name === "name" && val === "") {
+            showError(input, "Zadejte jméno.");
+            return false;
+        }
+        if (name === "email") {
+            if (val === "") {
+                showError(input, "Zadejte email.");
+                return false;
+            }
+            // Jednoduchá email validace
+            let re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!re.test(val)) {
+                showError(input, "Zadejte platný email.");
+                return false;
+            }
+        }
+        if (name === "product" && val === "") {
+            showError(input, "Zadejte produkt.");
+            return false;
+        }
+        if (name === "price") {
+            if (val === "" || parseFloat(val) <= 0) {
+                showError(input, "Cena musí být větší než 0.");
+                return false;
+            }
+        }
+        if (name === "quantity") {
+            if (val === "" || parseInt(val) <= 0) {
+                showError(input, "Počet musí být větší než 0.");
+                return false;
+            }
+        }
+        return true;
+    }
+
     $("#price, #quantity").on("input", updateTotal);
+
+    $("form input").on("blur input", function(){
+        validateField(this);
+    });
+
     updateTotal();
 
     $("#orderForm").on("submit", function(e){
-        if($("#price").val() <= 0 || $("#quantity").val() <= 0){
-            alert("Cena a počet musí být větší než 0!");
+        let valid = true;
+        $(this).find("input").each(function(){
+            if (!validateField(this)) valid = false;
+        });
+        if (!valid) {
             e.preventDefault();
+            // Posuň na první chybu
+            let firstError = $(".input-error").first();
+            if (firstError.length) {
+                firstError.focus();
+            }
         }
     });
+});
+
+// Styl pro chyby
+$(function(){
+    $("<style>")
+        .prop("type", "text/css")
+        .html(`
+            .input-error {
+                border-color: #e53935 !important;
+                background: #fff5f5 !important;
+            }
+            .error-msg {
+                color: #e53935;
+                font-size: 0.95rem;
+                margin-top: 4px;
+                margin-bottom: 0;
+                font-weight: 500;
+                letter-spacing: 0.2px;
+                animation: fadeIn 0.5s;
+            }
+        `)
+        .appendTo("head");
 });
 </script>
 </head>
@@ -227,97 +317,21 @@ $(document).ready(function(){
 <div class="container">
     <h1>Objednávkový formulář</h1>
     <?php if (!$submitted) : ?>
-    <form id="orderForm" method="post" autocomplete="off"></form>
+    <form id="orderForm" method="post" autocomplete="off">
         <label>Jméno:</label>
-        <input type="text" name="name" id="name" required>
+        <input type="text" name="name" required>
         <label>Email:</label>
-        <input type="email" name="email" id="email" required>
+        <input type="email" name="email" required>
         <label>Produkt:</label>
-        <input type="text" name="product" id="product" required>
+        <input type="text" name="product" required>
         <label>Cena (Kč):</label>
         <input type="number" name="price" id="price" min="0" step="0.01" required>
         <label>Počet kusů:</label>
         <input type="number" name="quantity" id="quantity" min="1" value="1" required>
         <label>Celková cena (Kč):</label>
         <input type="text" id="totalPrice" readonly>
-        <button type="submit" id="submitBtn">Odeslat objednávku</button>
+        <button type="submit">Odeslat objednávku</button>
     </form>
-    <script>
-    $(document).ready(function(){
-        // Animace vstupů při focusu
-        $("form input").on("focus", function(){
-            $(this).css("box-shadow", "0 0 0 6px #007BFF33");
-        }).on("blur", function(){
-            $(this).css("box-shadow", "");
-        });
-
-        // Validace emailu
-        function isValidEmail(email) {
-            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        }
-
-        // Validace jména (alespoň 2 znaky)
-        function isValidName(name) {
-            return name.length >= 2;
-        }
-
-        // Validace produktu (alespoň 2 znaky)
-        function isValidProduct(product) {
-            return product.length >= 2;
-        }
-
-        // Animace submit tlačítka
-        $("#submitBtn").on("mouseenter", function(){
-            $(this).css("transform", "scale(1.07)");
-        }).on("mouseleave", function(){
-            $(this).css("transform", "scale(1)");
-        });
-
-        // Animace containeru při načtení
-        $(".container").css({opacity:0, transform:"translateY(40px)"}).animate({opacity:1, transform:"translateY(0)"}, 700);
-
-        // Top validace při odeslání
-        $("#orderForm").on("submit", function(e){
-            let name = $("#name").val().trim();
-            let email = $("#email").val().trim();
-            let product = $("#product").val().trim();
-            let price = parseFloat($("#price").val());
-            let quantity = parseInt($("#quantity").val());
-
-            let errors = [];
-            if(!isValidName(name)) errors.push("Jméno musí mít alespoň 2 znaky.");
-            if(!isValidEmail(email)) errors.push("Zadejte platný email.");
-            if(!isValidProduct(product)) errors.push("Produkt musí mít alespoň 2 znaky.");
-            if(price <= 0 || isNaN(price)) errors.push("Cena musí být větší než 0.");
-            if(quantity <= 0 || isNaN(quantity)) errors.push("Počet kusů musí být větší než 0.");
-
-            if(errors.length > 0){
-                let msg = errors.join("\n");
-                // Animace chybové hlášky
-                $("<div>")
-                    .addClass("errorMsg")
-                    .text(msg)
-                    .css({
-                        background:"#ffebee",
-                        color:"#c62828",
-                        padding:"12px",
-                        borderRadius:"8px",
-                        margin:"12px 0",
-                        fontWeight:"600",
-                        boxShadow:"0 2px 8px #c6282822",
-                        animation:"shake 0.5s"
-                    })
-                    .insertBefore("#orderForm")
-                    .delay(2500)
-                    .fadeOut(600, function(){ $(this).remove(); });
-                e.preventDefault();
-            }
-        });
-
-        // Shake animace pro errorMsg
-        $("<style>@keyframes shake{0%{transform:translateX(0);}20%{transform:translateX(-8px);}40%{transform:translateX(8px);}60%{transform:translateX(-8px);}80%{transform:translateX(8px);}100%{transform:translateX(0);}}</style>").appendTo("head");
-    });
-    </script>
     <?php else: ?>
     <div class="summary">
         <h2>Rekapitulace objednávky</h2>
@@ -333,6 +347,6 @@ $(document).ready(function(){
         <p><strong>Celkem s DPH v EUR:</strong> <?= number_format($total_with_vat / $exchangeRate, 2) ?> €</p>
     </div>
     <?php endif; ?>
-</div></div>
+</div>
 </body>
 </html>
